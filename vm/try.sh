@@ -7,8 +7,11 @@ set -euo pipefail
 VM="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly OUT="${POND_OUT:-$VM/../out}/try"
 readonly RELEASE="https://github.com/mayfly-labs/pond/releases/latest/download"
-# In MiB. A Pond asks for 4096.
-readonly MEMORY="${POND_MEMORY:-4096}"
+# The Pond gets every CPU here, and all the memory but 4 GB, between the 4096 MiB it asks for and 12288. A model it
+# runs itself has to fit in that.
+spare=$(($(awk '/^MemTotal:/ { print $2 }' /proc/meminfo) / 1024 - 4096))
+spare=$((spare < 4096 ? 4096 : spare > 12288 ? 12288 : spare))
+readonly MEMORY="${POND_MEMORY:-$spare}" CPUS="${POND_CPUS:-$(nproc)}"
 
 die() {
   echo "$*" >&2
@@ -55,7 +58,7 @@ wants='[Unit]
 Wants=pond-try.service'
 
 : >console.log
-qemu-system-x86_64 -machine q35 "${accel[@]}" -smp 2 -m "$MEMORY" -display none \
+qemu-system-x86_64 -machine q35 "${accel[@]}" -smp "$CPUS" -m "$MEMORY" -display none \
   -serial file:console.log \
   -drive if=virtio,file=disk.qcow2 \
   -netdev user,id=net,hostfwd=tcp:127.0.0.1:8080-:80 -device virtio-net-pci,netdev=net,romfile= \
@@ -63,7 +66,7 @@ qemu-system-x86_64 -machine q35 "${accel[@]}" -smp 2 -m "$MEMORY" -display none 
   -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target~pond-try=$(printf '%s\n' "$wants" | base64 --wrap=0)" &
 qemu=$!
 
-echo "Starting the Pond. Its console is in $OUT/console.log"
+echo "Starting the Pond with $CPUS CPUs and $MEMORY MiB. Its console is in $OUT/console.log"
 until said="$(grep --text --only-matching --extended-regexp 'POND-(READY|CODE:[0-9A-Z-]+)' console.log | tail --lines 1)" && [[ -n "$said" ]]; do
   kill -0 "$qemu" 2>/dev/null || die "QEMU stopped: see $OUT/console.log"
   sleep 3
