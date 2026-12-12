@@ -87,6 +87,16 @@ An iPhone or iPad shows them only for Mayfly added to the Home Screen, which pai
 
 A Pond installed from 0.1.0, 0.1.1 or 0.1.2 can't update itself: bootc refuses to update from a system whose container policy accepts everything by default, as theirs did. Import the next release instead.
 
+## Try it in a Codespace
+
+No computer to spare? [Open a Codespace](https://codespaces.new/mayfly-labs/pond) on this repository, and in its terminal run:
+
+```sh
+vm/try.sh
+```
+
+It boots the latest release and prints a link to its setup page. You need the same Tailscale account and phone app as above, and you open the link on the phone, signed in to GitHub. The Pond keeps what you did until `vm/try.sh --fresh`, and stops with the Codespace. Without `/dev/kvm` the processor is emulated, and everything is far slower.
+
 ## Build it and check it
 
 It needs Podman 5 or later with `overlay` storage, Node 24, [pixi](https://pixi.sh), pre-commit and the [gh](https://cli.github.com) CLI signed in, which checks the attestation of the Mayfly image the Pond pins. The VM needs `/dev/kvm`. Nothing needs root. CI runs all of it on every push, on the newest base Fedora has published, and again at night when the published image lacks a critical or important update Fedora has.

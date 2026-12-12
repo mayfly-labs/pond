@@ -1,0 +1,11 @@
+{
+  "name": "Try a Pond",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "privileged": true,
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install --yes --no-install-recommends qemu-system-x86 qemu-utils",
+  "postStartCommand": "[ ! -e /dev/kvm ] || sudo chmod 666 /dev/kvm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Pond setup page", "onAutoForward": "silent" }
+  }
+}
