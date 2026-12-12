@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boots the latest released Pond to try it, in a GitHub Codespace or on any Linux with QEMU: no Podman, no image to
-# build. The setup page is at port 8080. It runs until Ctrl-C, and keeps what you did in out/try/: vm/try.sh --fresh
-# starts over. For the Pond you've changed, build it and use vm/shell.sh.
+# build. The setup page is at port 8080. It runs until Ctrl-C, which shuts it down, and keeps what you did in out/try/:
+# vm/try.sh --fresh starts over. For the Pond you've changed, build it and use vm/shell.sh.
 set -euo pipefail
 
 VM="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,13 +58,27 @@ wants='[Unit]
 Wants=pond-try.service'
 
 : >console.log
-qemu-system-x86_64 -machine q35 "${accel[@]}" -smp "$CPUS" -m "$MEMORY" -display none \
-  -serial file:console.log \
+rm -f monitor.in monitor.out
+mkfifo monitor.in monitor.out
+# In a session of its own, so Ctrl-C reaches this script and not QEMU, which would pull the Pond's plug.
+setsid qemu-system-x86_64 -machine q35 "${accel[@]}" -smp "$CPUS" -m "$MEMORY" -display none \
+  -serial file:console.log -monitor pipe:monitor \
   -drive if=virtio,file=disk.qcow2 \
   -netdev user,id=net,hostfwd=tcp:127.0.0.1:8080-:80 -device virtio-net-pci,netdev=net,romfile= \
   -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.pond-try.service=$(printf '%s\n' "$unit" | base64 --wrap=0)" \
   -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target~pond-try=$(printf '%s\n' "$wants" | base64 --wrap=0)" &
 qemu=$!
+
+# Presses the Pond's power button and waits, so it writes what it holds to its disk first.
+shut_down() {
+  trap 'kill "$qemu" 2>/dev/null; exit 1' INT TERM HUP
+  # The terminal may be gone, which mustn't keep the button from being pressed.
+  printf '\nShutting the Pond down. Ctrl-C again pulls the plug.\n' || true
+  if kill -0 "$qemu" 2>/dev/null; then echo system_powerdown >monitor.in; fi
+  while kill -0 "$qemu" 2>/dev/null; do sleep 1; done
+  exit 0
+}
+trap shut_down INT TERM HUP
 
 echo "Starting the Pond with $CPUS CPUs and $MEMORY MiB. Its console is in $OUT/console.log"
 until said="$(grep --text --only-matching --extended-regexp 'POND-(READY|CODE:[0-9A-Z-]+)' console.log | tail --lines 1)" && [[ -n "$said" ]]; do
@@ -86,5 +100,5 @@ else
     qrencode --type=ansiutf8 --margin=2 "$link"
   fi
 fi
-echo "Ctrl-C stops the Pond."
+echo "Ctrl-C shuts the Pond down."
 wait "$qemu"
