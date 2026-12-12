@@ -76,7 +76,12 @@ fi
 if [[ "$said" == POND-READY ]]; then
   echo "This Pond is already set up: open Mayfly from your phone, over Tailscale."
 else
-  printf '\nSet the Pond up, best from your phone, signed in to GitHub if this is a Codespace:\n\n  %s#%s\n\n' "$page" "${said#POND-CODE:}"
+  link="$page#${said#POND-CODE:}"
+  printf '\nSet up your Pond:\n\n  %s\n\n' "$link"
+  # Only a Codespace's link is one a phone can open.
+  if [[ -n "${CODESPACE_NAME:-}" ]] && command -v qrencode >/dev/null; then
+    qrencode --type=ansiutf8 --margin=2 "$link"
+  fi
 fi
 echo "Ctrl-C stops the Pond."
 wait "$qemu"

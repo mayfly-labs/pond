@@ -95,7 +95,7 @@ No computer to spare? [Open a Codespace](https://codespaces.new/mayfly-labs/pond
 vm/try.sh
 ```
 
-It boots the latest release and prints a link to its setup page. You need the same Tailscale account and phone app as above, and you open the link on the phone, signed in to GitHub. The Pond keeps what you did until `vm/try.sh --fresh`, and stops with the Codespace. Without `/dev/kvm` the processor is emulated, and everything is far slower.
+It boots the latest release and prints a link to its setup page, with a QR code to scan. You need the same Tailscale account and phone app as above, and you open the link on the phone, signed in to GitHub. The Pond keeps what you did until `vm/try.sh --fresh`, and stops with the Codespace. Without `/dev/kvm` the processor is emulated, and everything is far slower.
 
 ## Build it and check it
 
